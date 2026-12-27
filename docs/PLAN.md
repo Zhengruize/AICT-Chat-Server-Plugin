@@ -708,17 +708,7 @@ relay.lastSyncError      // 最近一次错误信息
 
 ---
 
-## 10. 待确认事项
-
-1. **服务器技术栈**：建议 Node.js + TypeScript + Fastify + SQLite；是否接受，或偏好 Python FastAPI / Go？
-2. **部署与存储**：单文件 SQLite 是否足够，还是需要 Postgres？是否需要 Docker 交付？
-3. **Token 模型**：v1 单/多静态 Token → owner 是否够用？是否需要管理端/自助注册？
-4. **首版范围**：v1 先做“文本对话 + 在线工具 + 离线文本同步”是否可接受？二进制附件与离线工具续跑是否放阶段 3？
-5. **同步触发**：接受“聊天栏动作 + 面板 + 在线答复后补充同步”的手动/半自动方式吗（受 AICT 插件无后台生命周期限制）？
-
----
-
-## 11. 实现状态（落地记录）
+## 10. 实现状态（落地记录）
 
 - **已实现**：
   - 客户端插件 `client/`（`plugin.json`、`main.js`、`ui/index.html`）与可导入包 `dist/aict-chat-relay.zip`。
