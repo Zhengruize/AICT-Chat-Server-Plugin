@@ -1,0 +1,36 @@
+{
+  "server": {
+    "host": "0.0.0.0",
+    "port": 8787,
+    "dbPath": "./data/relay.db",
+    "sseHeartbeatMs": 12000,
+    "upstreamConnectTimeoutMs": 15000,
+    "upstreamIdleTimeoutMs": 300000,
+    "maxBodyBytes": 2097152,
+    "maxConcurrentTurnsPerOwner": 3
+  },
+  "tokens": [
+    {
+      "token": "${RELAY_TOKEN}",
+      "owner": "me",
+      "label": "my-phone"
+    }
+  ],
+  "defaultModel": "deepseek-chat",
+  "models": {
+    "auto": { "alias": "deepseek-chat" },
+    "deepseek-chat": {
+      "protocol": "openai-chat",
+      "baseUrl": "https://api.deepseek.com/v1",
+      "apiKey": "${DEEPSEEK_API_KEY}",
+      "model": "deepseek-chat"
+    },
+    "claude-sonnet": {
+      "protocol": "anthropic",
+      "baseUrl": "https://api.anthropic.com",
+      "apiKey": "${ANTHROPIC_API_KEY}",
+      "model": "claude-sonnet-4-5",
+      "maxTokens": 4096
+    }
+  }
+}

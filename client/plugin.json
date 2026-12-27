@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "id": "com.aict.chat.relay",
+  "name": "AICT 对话中转",
+  "version": "1.0.0",
+  "author": "AICT@local",
+  "description": "把 AICT 对话转发到自建中转服务器，由服务端维护会话与流式生成，支持客户端离线后同步补齐",
+  "minHostVersion": "6.0.0",
+  "runtime": "js",
+  "entry": "main.js",
+  "permissions": ["providers", "network", "sessions", "hooks", "storage", "ui"],
+  "networkDomains": ["*"],
+  "settings": [
+    {
+      "key": "autoSyncOnReply",
+      "label": "答复后尽力自动同步",
+      "type": "switch",
+      "default": "true",
+      "description": "在收到最终答复事件后，用短超时尝试拉取一次离线期间补齐的轮次（AICT 仅在 reply 工作流路径派发 onReply，普通文本回复请用聊天栏动作或面板同步）"
+    },
+    {
+      "key": "restoreMissingSessions",
+      "label": "恢复本地不存在的服务器会话",
+      "type": "switch",
+      "default": "false",
+      "description": "开启后，同步时如果本地已删除某会话但服务器仍保留，会在本地重新创建该会话"
+    },
+    {
+      "key": "maxSyncConversations",
+      "label": "单次同步会话上限",
+      "type": "number",
+      "default": "30",
+      "description": "一次「同步中转消息」最多检查多少个已映射会话"
+    }
+  ],
+  "panels": [
+    {
+      "id": "relay",
+      "title": "中转与同步",
+      "entry": "ui/index.html"
+    }
+  ]
+}

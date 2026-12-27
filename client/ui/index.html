@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>中转与同步</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f7fb;
+      --card: #ffffff;
+      --text: #1b1f24;
+      --muted: #667085;
+      --border: #e4e7ec;
+      --primary: #4f46e5;
+      --primary-ink: #ffffff;
+      --ok: #12805c;
+      --warn: #b54708;
+      --err: #b42318;
+      --code-bg: #f2f4f7;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #101216;
+        --card: #1a1d23;
+        --text: #e7eaf0;
+        --muted: #98a2b3;
+        --border: #2a2f3a;
+        --primary: #8b85ff;
+        --primary-ink: #101216;
+        --ok: #37d39a;
+        --warn: #f5a651;
+        --err: #ff7a70;
+        --code-bg: #11141a;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px 14px 28px;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
+    }
+    header { margin-bottom: 14px; }
+    h1 { font-size: 18px; margin: 0 0 4px; }
+    .sub { color: var(--muted); font-size: 12.5px; }
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 14px 0;
+    }
+    button {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-ink);
+    }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: .55; cursor: default; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .card h2 { font-size: 13px; margin: 0 0 8px; color: var(--muted); font-weight: 600; letter-spacing: .02em; }
+    .row { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; font-size: 13px; }
+    .row .k { color: var(--muted); flex: 0 0 auto; }
+    .row .v { text-align: right; word-break: break-all; }
+    .ok { color: var(--ok); }
+    .warn { color: var(--warn); }
+    .err { color: var(--err); }
+    .hint {
+      margin: 10px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--card);
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .hint b { color: var(--text); }
+    pre {
+      margin: 0;
+      padding: 10px;
+      background: var(--code-bg);
+      border-radius: 8px;
+      font-size: 11.5px;
+      line-height: 1.45;
+      overflow: auto;
+      max-height: 260px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .empty { color: var(--muted); font-size: 12.5px; }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      background: #111827;
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      opacity: 0;
+      transition: opacity .2s ease;
+      pointer-events: none;
+      max-width: 90vw;
+      text-align: center;
+    }
+    .toast.show { opacity: .94; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>AICT 对话中转</h1>
+    <div class="sub">查看连接状态、测试服务器、手动同步离线消息</div>
+  </header>
+
+  <div class="actions">
+    <button class="primary" id="btnSync">立即同步</button>
+    <button id="btnStatus">刷新状态</button>
+    <button id="btnTest">测试连接</button>
+    <button id="btnModels">查看模型</button>
+  </div>
+
+  <div class="card">
+    <h2>配置与连接</h2>
+    <div id="statusBox" class="empty">加载中…</div>
+  </div>
+
+  <div class="card">
+    <h2>最近操作结果</h2>
+    <pre id="output">暂无</pre>
+  </div>
+
+  <div class="hint">
+    <b>使用方式</b><br />
+    1. 在 AICT「提供商」页编辑 <b>AICT 中转</b>：Base URL 填 <code>http(s)://服务器地址/v1</code>，API Key 填中转 Token，模型填服务器允许的别名（如 <code>auto</code>）。<br />
+    2. 离线后回到应用，点输入栏上方的「同步中转消息」或本页「立即同步」，补齐服务器已完成但本地缺失的助手消息。<br />
+    3. AICT 插件没有后台定时任务，离线同步需要手动触发，或在下一次在线答复后尽力补同步。
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      var output = document.getElementById("output");
+      var statusBox = document.getElementById("statusBox");
+      var toastEl = document.getElementById("toast");
+      var toastTimer = null;
+
+      function toast(text) {
+        toastEl.textContent = text;
+        toastEl.className = "toast show";
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toastEl.className = "toast"; }, 2200);
+      }
+
+      function esc(v) {
+        return String(v === undefined || v === null ? "" : v)
+          .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      }
+
+      function callPlugin(action, data) {
+        if (typeof window.AictPanel === "undefined") {
+          throw new Error("当前环境没有 AictPanel 桥");
+        }
+        var raw = window.AictPanel.call(action, JSON.stringify(data || {}));
+        var env = JSON.parse(raw);
+        if (!env || env.ok !== true) throw new Error((env && env.error) || "插件调用失败");
+        var result = env.result;
+        if (typeof result === "string") {
+          try { return JSON.parse(result); } catch (e) { return result; }
+        }
+        return result;
+      }
+
+      function show(obj) {
+        output.textContent = typeof obj === "string" ? obj : JSON.stringify(obj, null, 2);
+      }
+
+      function boolText(v) { return v ? '<span class="ok">是</span>' : '<span class="err">否</span>'; }
+
+      function renderStatus(st) {
+        if (!st || typeof st !== "object") {
+          statusBox.innerHTML = '<span class="empty">无状态数据</span>';
+          return;
+        }
+        var rows = [];
+        rows.push('<div class="row"><span class="k">配置</span><span class="v">' +
+          (st.configured ? '<span class="ok">已配置</span>' : '<span class="err">未完成配置</span>') + '</span></div>');
+        rows.push('<div class="row"><span class="k">服务器</span><span class="v">' + esc(st.baseUrl || "未设置") + '</span></div>');
+        rows.push('<div class="row"><span class="k">中转 Token</span><span class="v">' + boolText(st.tokenPresent) + '</span></div>');
+        rows.push('<div class="row"><span class="k">设备 ID</span><span class="v">' + esc(st.deviceId) + '</span></div>');
+        rows.push('<div class="row"><span class="k">已映射会话</span><span class="v">' + esc(st.mappedSessions) + '</span></div>');
+        rows.push('<div class="row"><span class="k">进行中的轮次</span><span class="v">' + esc(st.activeTurnCount) + '</span></div>');
+        rows.push('<div class="row"><span class="k">上次同步</span><span class="v">' + esc(st.lastSyncAtText || "尚未同步") + '</span></div>');
+        if (st.lastSyncError) {
+          rows.push('<div class="row"><span class="k">同步错误</span><span class="v err">' + esc(st.lastSyncError) + '</span></div>');
+        }
+        if (st.lastSyncSummary) {
+          var s = st.lastSyncSummary;
+          rows.push('<div class="row"><span class="k">上次结果</span><span class="v">更新 ' + esc(s.updatedTurns || 0) +
+            ' 轮 / 新增 ' + esc(s.insertedMessages || 0) + ' 条</span></div>');
+        }
+        statusBox.innerHTML = rows.join("");
+      }
+
+      function refreshStatus() {
+        try {
+          var st = callPlugin("status", {});
+          renderStatus(st);
+        } catch (e) {
+          statusBox.innerHTML = '<span class="err">' + esc(e.message || e) + '</span>';
+        }
+      }
+
+      function setBusy(busy) {
+        var ids = ["btnSync", "btnStatus", "btnTest", "btnModels"];
+        for (var i = 0; i < ids.length; i++) document.getElementById(ids[i]).disabled = busy;
+      }
+
+      document.getElementById("btnStatus").onclick = function () {
+        refreshStatus();
+        toast("已刷新状态");
+      };
+
+      document.getElementById("btnTest").onclick = function () {
+        setBusy(true);
+        try {
+          var r = callPlugin("test_connection", {});
+          show(r);
+          toast(r && r.ok ? "连接正常" : "连接失败");
+        } catch (e) {
+          show(String(e.message || e));
+          toast("测试失败");
+        } finally {
+          setBusy(false);
+          refreshStatus();
+        }
+      };
+
+      document.getElementById("btnModels").onclick = function () {
+        try {
+          var r = callPlugin("list_models", {});
+          show(r);
+          toast(r && r.ok ? ("共 " + (r.models || []).length + " 个模型") : "获取模型失败");
+        } catch (e) {
+          show(String(e.message || e));
+          toast("获取模型失败");
+        }
+      };
+
+      document.getElementById("btnSync").onclick = function () {
+        setBusy(true);
+        toast("正在同步…");
+        try {
+          var r = callPlugin("sync_now", {});
+          show(r);
+          if (r && r.ok) {
+            var s = r.summary || {};
+            if (s.busy) toast("同步正在进行中");
+            else toast("同步完成：更新 " + (s.updatedTurns || 0) + " 轮，新增 " + (s.insertedMessages || 0) + " 条");
+          } else {
+            toast("同步失败：" + ((r && r.error) || "未知错误"));
+          }
+        } catch (e) {
+          show(String(e.message || e));
+          toast("同步失败：" + (e.message || e));
+        } finally {
+          setBusy(false);
+          refreshStatus();
+        }
+      };
+
+      refreshStatus();
+    })();
+  </script>
+</body>
+</html>

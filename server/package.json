@@ -1,0 +1,14 @@
+{
+  "name": "aict-chat-relay-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "AICT 对话中转服务器：转发上游模型 API，维护会话/轮次与流式事件日志，支持客户端离线同步",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/index.ts",
+    "test": "node --test test/*.test.ts"
+  }
+}

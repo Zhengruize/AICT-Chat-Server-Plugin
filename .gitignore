@@ -1,0 +1,10 @@
+# 服务器运行数据与本地配置
+server/data/
+server/config.json
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# 依赖与系统文件
+node_modules/
+.DS_Store
